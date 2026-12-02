@@ -23,7 +23,7 @@
 @media(pointer:fine){#nitroButton{display:none}}
 </style></head><body>
 <div id="loading">Загружаем настоящий 3D-движок и физику автомобиля…<br><small id="err">Нужен интернет и браузер с WebGL</small></div>
-<div id="hud"><div><div id="brand">STREET RIVALS</div><small>PUEBLO RALLY · ALPHA 1.2</small><div id="resetHint" style="font-size:11px;margin-top:6px">WASD · SPACE ручник · ENTER нитро · V камера</div></div><div id="right"><div id="speed">0 км/ч</div><div id="nitroHud">⚡ НИТРО: 0/2</div><div id="distance">0 м пройдено</div><div id="race" style="color:#ff6bc5">КРУГ 1/3 · 00:00.0</div><div id="best" style="font-size:11px;color:#5beaff">РЕКОРД: —</div><div id="status">СТОП</div></div></div>
+<div id="hud"><div><div id="brand">STREET RIVALS</div><small>PUEBLO RALLY · ALPHA 1.2</small><div id="resetHint" style="font-size:11px;margin-top:6px">WASD · SPACE ручник · ENTER нитро · V камера</div></div><div id="right"><div id="speed">0 км/ч</div><div id="nitroHud">⚡ НИТРО: 0/2</div><div id="distance">0 м пройдено</div><div id="race" style="color:#ff6bc5">МЕСТО 1/4 · КРУГ 1/3 · 00:00.0</div><div id="zoneHud" style="font-size:12px;color:#ffe4a5">СТАРТ · ПУЭБЛО</div><div id="best" style="font-size:11px;color:#5beaff">РЕКОРД: —</div><div id="status">СТОП</div></div></div>
 <button id="reset">↻ РЕСТАРТ</button><button id="garageOpen">🚘 ГАРАЖ</button><button id="cameraToggle" aria-label="Сменить вид камеры">🎥 ВИД: СНАРУЖИ</button>
 <div id="garage">
   <h2>STREET RIVALS <span style="color:#ff63bb">GARAGE</span></h2>
@@ -271,7 +271,7 @@ for(let i=0;i<66;i++){
 // Market-square street detail: tiled sidewalks, tables, stalls, benches, low planters.
 const stone=mat('#a38a6d',.98),brick=mat('#aa6c51',.9),wood=mat('#624638',.82),canopyMat=[mat('#b34c3d'),mat('#d5a566'),mat('#34746b')];
 for(let i=0;i<18;i++){
- const t=i/18*Math.PI*2,side=i%2?1:-1,p=offset(t,side*(18+i%3*2));
+ const t=(.33+i/18*.175)*Math.PI*2,side=i%2?1:-1,p=offset(t,side*(widthAt(t)/2+4.6+(i%3)*.65));
  const plaza=mesh(new THREE.BoxGeometry(4,.13,3.3),stone,p.x,.01,p.z);
  plaza.rotation.y=-Math.atan2(tangent(t).z,tangent(t).x);
  if(i%2===0){
@@ -288,7 +288,7 @@ for(let i=0;i<18;i++){
 }
 // Warm point-light pools, deliberately limited to key street zones for mobile performance.
 const warmPool=(x,y,z,strength=7)=>{const l=new THREE.PointLight(0xffbd83,strength,22,2);l.position.set(x,y,z);scene.add(l)};
-for(let i=0;i<12;i++){const t=i/12*Math.PI*2,p=offset(t,i%2?17:-17);warmPool(p.x,5,p.z,18)}
+for(let i=0;i<12;i++){const t=(.32+i/12*.20)*Math.PI*2,p=offset(t,i%2?12:-12);warmPool(p.x,5,p.z,18)}
 // External CC0 GLB scenery: independent models with fallback to procedural houses if unavailable.
 // Source: kayquer/kit-cidade-lowpoly (CC0 1.0); stylized houses from a Brazilian town kit.
 (async function loadVillageAssets(){
@@ -360,6 +360,38 @@ for(let ring=0;ring<2;ring++){
  for(let k=0;k<steps;k++){const p=k*2;indices.push(p,p+1,p+2,p+1,p+3,p+2)}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setIndex(indices);geo.computeVertexNormals();
  const ridge=new THREE.Mesh(geo,mountains[ring]);ridge.material.side=THREE.DoubleSide;scene.add(ridge);
+}
+// Mountain canyon rocks and sandy desert dunes near their actual route sections.
+const rockMat=[mat('#67564d',1),mat('#76665b',1),mat('#4f4a47',1)];
+for(let i=0;i<44;i++){
+ const u=.55+(i/44)*.24,t=u*TAU,side=i%2?1:-1;
+ const p=offset(t,side*(widthAt(t)/2+5+(i%5)*2.6));
+ const size=2.4+i%7*1.3;
+ const rock=mesh(new THREE.DodecahedronGeometry(size,0),rockMat[i%3],p.x,size*.48-.3,p.z);
+ rock.scale.set(1,.55+i%4*.1,1.2);rock.rotation.y=i*.73;rock.castShadow=true;
+}
+const duneMat=mat('#987751',1),sandGrass=mat('#625b35',.97);
+for(let i=0;i<60;i++){
+ const u=.78+i/60*.16,t=u*TAU,side=i%2?1:-1,p=offset(t,side*(widthAt(t)/2+7+(i%4)*3.4));
+ const dune=mesh(new THREE.SphereGeometry(2.0+(i%6)*.60,9,5),duneMat,p.x,-.26,p.z);
+ dune.scale.set(1.8,.43,1.1);dune.rotation.y=i*.75;
+ if(i%4===0){const bush=mesh(new THREE.ConeGeometry(.52,1.5,6),sandGrass,p.x,1.0,p.z);bush.rotation.z=.23}
+}
+// Named zones shown to racers at each section.
+const zoneData=[
+ {u:0,label:'СТАРТ · ПУЭБЛО'},
+ {u:.16,label:'УЗКИЕ УЛИЦЫ'},
+ {u:.33,label:'РЫНОК'},
+ {u:.54,label:'ГОРНЫЙ СЕРПАНТИН'},
+ {u:.77,label:'ПЕСЧАНАЯ ДОРОГА'},
+ {u:.95,label:'ФИНИШНАЯ ПРЯМАЯ'}
+];
+function zoneName(u){let name=zoneData[0].label;for(const entry of zoneData)if(u>=entry.u)name=entry.label;return name}
+for(const [u,label] of [[.32,'MERCADO'],[.57,'SIERRA'],[.78,'DESIERTO']]){
+ const cv=document.createElement('canvas');cv.width=512;cv.height=110;const ctx=cv.getContext('2d');
+ ctx.fillStyle='#382820';ctx.fillRect(0,0,512,110);ctx.fillStyle='#ffe1ad';ctx.font='bold 64px sans-serif';ctx.textAlign='center';ctx.fillText(label,256,76);
+ const p=offset(u*TAU,-widthAt(u*TAU)/2-4),sign=mesh(new THREE.PlaneGeometry(9,1.94),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),side:THREE.DoubleSide}),p.x,5.8,p.z);
+ sign.rotation.y=-Math.atan2(tangent(u*TAU).z,tangent(u*TAU).x);
 }
 for(let i=0;i<24;i++){
  const t=i/24*Math.PI*2,p=offset(t,i%2?17:-17);
@@ -625,8 +657,8 @@ function setCameraMode(interior){
 cameraToggle.onclick=()=>setCameraMode(!cockpitView);
 
 function tick(now){requestAnimationFrame(tick);const dt=Math.min((now-last)/1000,.07);last=now;if(garage.style.display!=='none'){renderer.render(scene,camera);return}accum+=dt;let count=0;
-while(accum>=1/60&&count++<5){accum-=1/60;const velocity=chassis.linvel();const kmh=Math.hypot(velocity.x,velocity.z)*3.6;let steering=(+is('left')-+is('right'))*.42/(1+kmh/115);smoothedSteer+=(steering-smoothedSteer)*.18;
-for(let i=0;i<4;i++){vehicle.setWheelSteering(i,i<2?smoothedSteer:0);vehicle.setWheelEngineForce(i,i>=2&&(is('gas')||nitroSeconds>0)&&!is('hand')&&kmh<(nitroSeconds>0?225:175)?(nitroSeconds>0?2800:1250):0);vehicle.setWheelBrake(i,is('hand')?(i>=2?19:0):is('brake')?(i<2?12:9):0);vehicle.setWheelFrictionSlip(i,is('hand')&&i>=2?1.1:2.5)}
+while(accum>=1/60&&count++<5){accum-=1/60;const velocity=chassis.linvel();const kmh=Math.hypot(velocity.x,velocity.z)*3.6;const sandDriving=(()=>{const u=normalized(nearestRoute(chassis.translation().x,chassis.translation().z).t);return u>.77&&u<.94})();let steering=(+is('left')-+is('right'))*.42/(1+kmh/115);smoothedSteer+=(steering-smoothedSteer)*.18;
+for(let i=0;i<4;i++){vehicle.setWheelSteering(i,i<2?smoothedSteer:0);vehicle.setWheelEngineForce(i,i>=2&&(is('gas')||nitroSeconds>0)&&!is('hand')&&kmh<(nitroSeconds>0?225:175)?(nitroSeconds>0?2800:1250):0);vehicle.setWheelBrake(i,is('hand')?(i>=2?19:0):is('brake')?(i<2?12:9):0);vehicle.setWheelFrictionSlip(i,is('hand')&&i>=2?1.1:sandDriving?1.65:2.5)}
 vehicle.updateVehicle(1/60,RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC);world.step();updateBots(1/60);
 nitroSeconds=Math.max(0,nitroSeconds-1/60);
 for(const n of nitroPickups){
@@ -682,7 +714,7 @@ if(cockpitView){
 }
 const v=chassis.linvel();document.getElementById('speed').textContent=Math.round(Math.hypot(v.x,v.z)*3.6)+' км/ч';document.getElementById('distance').textContent=Math.round(distance)+' м пройдено';document.getElementById('status').textContent=finished?'🏁 ФИНИШ':nitroSeconds>0?'⚡ НИТРО':is('hand')?'РУЧНИК':is('brake')?'● ТОРМОЗ':is('gas')?'▲ ГАЗ':'НАКАТ';
 document.getElementById('race').textContent='🏆 МЕСТО '+racePlace+'/4 · КРУГ '+lap+'/3 · '+timeText(lapTime)+' · СЕКТОР '+(sector+1)+'/4';
-document.getElementById('best').textContent='ЛУЧШИЙ КРУГ: '+(bestTime===null?'—':timeText(bestTime));
+document.getElementById('best').textContent='ЛУЧШИЙ КРУГ: '+(bestTime===null?'—':timeText(bestTime));document.getElementById('zoneHud').textContent=zoneName(normalized(lastRoute));
 renderer.render(scene,camera)}
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 camera.position.set(start.x-9.8,5.0,start.z);camera.lookAt(start.x,1.4,start.z);updateNitroUI();loading.remove();requestAnimationFrame(tick);

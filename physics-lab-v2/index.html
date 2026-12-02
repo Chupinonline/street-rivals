@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070c1a"><title>STREET RIVALS — 3D Physics Test 0.3.1</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#070c1a;color:#fff;font:600 14px system-ui,Arial,sans-serif;overflow:hidden}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;padding:18px;display:flex;justify-content:space-between;align-items:flex-start;text-shadow:0 2px 12px #000}#brand{font-size:clamp(17px,3vw,26px);font-weight:900;color:#57e9ff;letter-spacing:.1em}small{font-size:11px;opacity:.75}#right{text-align:right;line-height:1.6}#speed{font-size:clamp(27px,5vw,48px);font-weight:900}#panel{position:fixed;bottom:16px;left:20px;pointer-events:none;text-shadow:0 2px 8px #000;line-height:1.7}#loading{position:fixed;inset:0;display:grid;place-items:center;background:#070c1a;color:#8ef9ff;text-align:center;padding:25px;z-index:10;font-size:16px}#controls{position:fixed;bottom:12px;right:12px;display:none;gap:8px;align-items:end}button{background:#142a48c9;border:1px solid #61c7e6;border-radius:14px;color:#fff;min-width:58px;min-height:53px;font-weight:900;touch-action:none}.active{background:#27b7cb}#buttonsleft{display:flex;gap:7px}#buttonsright{display:flex;gap:7px}#reset{position:fixed;top:84px;right:15px;background:#213654cc;border:1px solid #89c4f3;color:#fff;padding:8px 12px;border-radius:9px;pointer-events:auto;font-size:12px}
+@media(pointer:coarse){#controls{display:flex;left:10px;justify-content:space-between;bottom:max(10px,env(safe-area-inset-bottom))}#panel{bottom:83px;left:14px;font-size:11px}#hud{padding:12px}#reset{top:74px}}
+</style></head><body>
+<div id="loading">Загружаем настоящий 3D-движок и физику автомобиля…<br><small id="err">Нужен интернет и браузер с WebGL</small></div>
+<div id="hud"><div><div id="brand">STREET RIVALS</div><small>3D PHYSICS LAB · ALPHA 0.3.1</small><div id="resetHint" style="font-size:11px;margin-top:6px">WASD / стрелки · SPACE ручник · R рестарт</div></div><div id="right"><div id="speed">0 км/ч</div><div id="distance">0 м по трассе</div><div id="status">СТОП</div></div></div>
+<button id="reset">↻ РЕСТАРТ</button>
+<div id="panel">НАСТОЯЩАЯ 3D-ТРАССА · 4 КОЛЕСА · ПОДВЕСКА<br>Пока тест физики, не готовая гонка</div>
+<div id="controls"><div id="buttonsleft"><button data-key="left">◀</button><button data-key="right">▶</button></div><div id="buttonsright"><button data-key="brake">ТОРМОЗ</button><button data-key="hand">РУЧНИК</button><button data-key="gas">ГАЗ</button></div></div>
+<script type="module">
+import * as THREE from 'https://esm.sh/three@0.170.0';
+import RAPIER from 'https://esm.sh/@dimforge/rapier3d-compat@0.17.3';
+const loading=document.getElementById('loading');
+try{
+await RAPIER.init();
+const scene=new THREE.Scene();scene.background=new THREE.Color('#080d20');scene.fog=new THREE.FogExp2('#090e22',0.0065);
+const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,700);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.prepend(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x8ab7ff,0x151421,1.55));
+const moon=new THREE.DirectionalLight(0xb7c9ff,2.2);moon.position.set(30,65,-30);scene.add(moon);
+const world=new RAPIER.World({x:0,y:-9.81,z:0});world.timestep=1/60;
+const mat=(c,rough=0.7,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal});
+const roadMat=mat('#2a2e39',.86),terrainMat=mat('#111a26',1),stripeMat=new THREE.MeshBasicMaterial({color:0xe2dfc7}),edgeMat=new THREE.MeshBasicMaterial({color:0xdb377e}),poleMat=mat('#3d5260',.6);
+function mesh(geometry,material,x=0,y=0,z=0){let m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);scene.add(m);return m}
+mesh(new THREE.PlaneGeometry(1000,1000),terrainMat,0,-.08,0).rotation.x=-Math.PI/2;
+world.createCollider(RAPIER.ColliderDesc.cuboid(500,.13,500).setTranslation(0,-.18,0));
+const A=75,B=53,trackWidth=15,N=320;
+function center(t){return new THREE.Vector3(A*Math.sin(t),0,-B*Math.cos(t))}
+function tangent(t){return new THREE.Vector3(A*Math.cos(t),0,B*Math.sin(t)).normalize()}
+function offset(t,d){const p=center(t),v=tangent(t);return new THREE.Vector3(p.x-v.z*d,0,p.z+v.x*d)}
+const positions=[],uvs=[],indices=[];
+for(let i=0;i<=N;i++){const t=i/N*Math.PI*2;for(const d of [-trackWidth/2,trackWidth/2]){const p=offset(t,d);positions.push(p.x,.015,p.z);uvs.push(i/N,d)}}
+for(let i=0;i<N;i++){const k=i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2)}
+const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();mesh(geo,roadMat);
+const roadLine=(d,color,width=0.2)=>{let arr=[];for(let i=0;i<=N;i++){const t=i/N*Math.PI*2,p=offset(t,d);arr.push(new THREE.Vector3(p.x,.06,p.z))}let m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arr),N,width,3,false),color);scene.add(m)};
+roadLine(-trackWidth/2+.65,edgeMat,.13);roadLine(trackWidth/2-.65,edgeMat,.13);
+for(let i=0;i<100;i++){const t=i/100*Math.PI*2,p=offset(t,0),dir=tangent(t),m=mesh(new THREE.BoxGeometry(2.6,.025,.14),stripeMat,p.x,.05,p.z);m.rotation.y=-Math.atan2(dir.z,dir.x)}
+// World-space lamps: their coordinates never follow the player.
+const pink=new THREE.MeshBasicMaterial({color:0xff4ea0}),cyan=new THREE.MeshBasicMaterial({color:0x51e7ff});
+for(let i=0;i<44;i++){const t=i/44*Math.PI*2;for(const s of [-1,1]){const p=offset(t,s*11);mesh(new THREE.CylinderGeometry(.085,.11,7,6),poleMat,p.x,3.5,p.z);const bulb=mesh(new THREE.BoxGeometry(1.8,.18,.45),s<0?pink:cyan,p.x,7.1,p.z);bulb.rotation.y=-Math.atan2(tangent(t).z,tangent(t).x)}}
+const buildingMats=['#192139','#162435','#212238','#16202a'].map(c=>mat(c));for(let i=0;i<72;i++){const angle=i/72*Math.PI*2,p=offset(angle,(i%2?1:-1)*(28+(i*7%30))),h=8+(i*13%32);mesh(new THREE.BoxGeometry(10+(i%5)*3,h,10+(i%3)*3),buildingMats[i%4],p.x,h/2-.15,p.z)}
+// Car forward axis: local +X, up axis +Y.
+const start=center(0);let chassis=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(start.x,1.19,start.z).setCanSleep(false).setLinearDamping(.1).setAngularDamping(.7));
+world.createCollider(RAPIER.ColliderDesc.cuboid(1.7,.32,.83).setDensity(230).setFriction(.65),chassis);
+const vehicle=world.createVehicleController(chassis);
+vehicle.setIndexForwardAxis=0;vehicle.indexUpAxis=1;
+const wheelOffsets=[[1.06,-.29,-.72],[1.06,-.29,.72],[-1.13,-.29,-.72],[-1.13,-.29,.72]];
+wheelOffsets.forEach(pos=>vehicle.addWheel({x:pos[0],y:pos[1],z:pos[2]},{x:0,y:-1,z:0},{x:0,y:0,z:1},.40,.40));
+for(let i=0;i<4;i++){vehicle.setWheelSuspensionStiffness(i,35);vehicle.setWheelSuspensionCompression(i,3.6);vehicle.setWheelSuspensionRelaxation(i,4.7);vehicle.setWheelFrictionSlip(i,3.4);vehicle.setWheelMaxSuspensionTravel(i,.35)}
+const carGroup=new THREE.Group();scene.add(carGroup);
+const bodyMat=mat('#42c2dc',.24,.58),windowMat=mat('#111d35',.2,.4),red=new THREE.MeshBasicMaterial({color:0xff173f});
+function carPart(w,h,d,material,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);carGroup.add(m)}
+carPart(3.6,.54,1.75,bodyMat,0,.05,0);carPart(1.7,.47,1.48,windowMat,-.22,.54,0);carPart(.15,.12,1.62,red,-1.8,.14,0);
+const tires=[];for(const p of wheelOffsets){const m=new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,.22,16),mat('#0c1019'));m.rotation.x=Math.PI/2;m.position.set(p[0],p[1]-.52,p[2]);carGroup.add(m);tires.push(m)}
+const pressed=new Set(),buttons={};const map={KeyW:'gas',ArrowUp:'gas',KeyS:'brake',ArrowDown:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'hand'};
+function is(k){return pressed.has(k)||!!buttons[k]}
+window.addEventListener('keydown',e=>{if(map[e.code]){pressed.add(map[e.code]);e.preventDefault()}if(e.code==='KeyR')reset()},{passive:false});
+window.addEventListener('keyup',e=>{if(map[e.code]){pressed.delete(map[e.code]);e.preventDefault()}},{passive:false});
+document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);buttons[k]=true;b.classList.add('active')});const up=e=>{buttons[k]=false;b.classList.remove('active')};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up)});
+window.addEventListener('blur',()=>{pressed.clear();for(const k in buttons)buttons[k]=false});
+function reset(){chassis.setTranslation({x:start.x,y:1.19,z:start.z},true);chassis.setRotation({x:0,y:0,z:0,w:1},true);chassis.setLinvel({x:0,y:0,z:0},true);chassis.setAngvel({x:0,y:0,z:0},true);distance=0;lastPosition=new THREE.Vector3(start.x,1.19,start.z)}
+document.getElementById('reset').onclick=reset;
+let distance=0,lastPosition=new THREE.Vector3(start.x,1.19,start.z),accum=0,last=performance.now(),smoothedSteer=0;
+const behind=new THREE.Vector3(-9,4.4,0),look=new THREE.Vector3(4,1.25,0);
+function tick(now){requestAnimationFrame(tick);const dt=Math.min((now-last)/1000,.07);last=now;accum+=dt;let count=0;
+while(accum>=1/60&&count++<5){accum-=1/60;const velocity=chassis.linvel();const kmh=Math.hypot(velocity.x,velocity.z)*3.6;let steering=(+is('left')-+is('right'))*.42/(1+kmh/115);smoothedSteer+=(steering-smoothedSteer)*.18;
+for(let i=0;i<4;i++){vehicle.setWheelSteering(i,i<2?smoothedSteer:0);vehicle.setWheelEngineForce(i,i>=2&&is('gas')&&kmh<185?1800:0);vehicle.setWheelBrake(i,is('hand')&&i>=2?40:is('brake')?95:0)}
+vehicle.updateVehicle(1/60,RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC);world.step();
+const p=chassis.translation();const next=new THREE.Vector3(p.x,p.y,p.z);if(next.y>-.2)distance+=Math.min(4,next.distanceTo(lastPosition));lastPosition.copy(next);
+}
+const p=chassis.translation(),q=chassis.rotation();const pos=new THREE.Vector3(p.x,p.y,p.z),quat=new THREE.Quaternion(q.x,q.y,q.z,q.w);
+carGroup.position.copy(pos);carGroup.quaternion.copy(quat);
+const camGoal=behind.clone().applyQuaternion(quat).add(pos),lookGoal=look.clone().applyQuaternion(quat).add(pos);
+camera.position.lerp(camGoal,1-Math.exp(-5*dt));camera.lookAt(lookGoal);
+const v=chassis.linvel();document.getElementById('speed').textContent=Math.round(Math.hypot(v.x,v.z)*3.6)+' км/ч';document.getElementById('distance').textContent=Math.round(distance)+' м пройдено';document.getElementById('status').textContent=is('brake')?'● ТОРМОЗ':is('gas')?'▲ ГАЗ':is('hand')?'РУЧНИК':'НАКАТ';
+renderer.render(scene,camera)}
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+loading.remove();requestAnimationFrame(tick);
+}catch(e){console.error(e);loading.innerHTML='<div>Ошибка запуска 3D-версии.<br><small>'+String(e.message||e).replaceAll('<','&lt;')+'</small><br>Сообщи мне текст ошибки.</div>'}
+</script></body></html>

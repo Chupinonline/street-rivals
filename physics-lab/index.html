@@ -46,7 +46,7 @@ const buildingMats=['#192139','#162435','#212238','#16202a'].map(c=>mat(c));for(
 const start=center(0);let chassis=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(start.x,1.19,start.z).setCanSleep(false).setLinearDamping(.1).setAngularDamping(.7));
 world.createCollider(RAPIER.ColliderDesc.cuboid(1.7,.32,.83).setDensity(230).setFriction(.65),chassis);
 const vehicle=world.createVehicleController(chassis);
-vehicle.setIndexForwardAxis(0);vehicle.setIndexUpAxis(1);
+vehicle.setIndexForwardAxis=0;vehicle.setIndexUpAxis=1;
 const wheelOffsets=[[1.06,-.29,-.72],[1.06,-.29,.72],[-1.13,-.29,-.72],[-1.13,-.29,.72]];
 wheelOffsets.forEach(pos=>vehicle.addWheel({x:pos[0],y:pos[1],z:pos[2]},{x:0,y:-1,z:0},{x:0,y:0,z:1},.40,.40));
 for(let i=0;i<4;i++){vehicle.setWheelSuspensionStiffness(i,35);vehicle.setWheelSuspensionCompression(i,3.6);vehicle.setWheelSuspensionRelaxation(i,4.7);vehicle.setWheelFrictionSlip(i,3.4);vehicle.setWheelMaxSuspensionTravel(i,.35)}

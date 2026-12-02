@@ -7,7 +7,7 @@
 @media(pointer:coarse) and (orientation:portrait){#rotate{display:block;position:fixed;left:50%;top:17%;transform:translateX(-50%);width:max-content;max-width:90vw;font-size:13px;border-radius:9px;background:#0b1224d9;padding:9px 15px;pointer-events:none}.controls.right{bottom:calc(107px + env(safe-area-inset-bottom))}.ctrl{min-width:55px;height:55px}#speed{bottom:calc(73px + env(safe-area-inset-bottom))}#message{top:36%}}
 </style></head><body>
 <canvas id="game"></canvas>
-<div id="hud"><div><h1>STREET RIVALS</h1><div class="sub">NIGHT CIRCUIT · ALPHA 0.1</div></div><div class="stats"><div id="lap">КРУГ 1 / 3</div><div id="timer">00:00.0</div></div></div>
+<div id="hud"><div><h1>STREET RIVALS</h1><div class="sub">NIGHT CIRCUIT · ALPHA 0.2</div></div><div class="stats"><div id="lap">КРУГ 1 / 3</div><div id="timer">00:00.0</div><div id="distance" style="color:#79eeff;font-size:clamp(12px,2vw,17px)">0 м · 0%</div><div id="motion" style="font-size:11px;opacity:.9">СТОП</div></div></div>
 <div id="message">НАЖМИ W ИЛИ ГАЗ</div><div id="rotate">↻ Для лучшего обзора поверни iPhone горизонтально</div>
 <div id="keyboard">WASD / стрелки — управление · SHIFT — нитро · ПРОБЕЛ — ручник · R — рестарт</div>
 <div id="speed"><div><span id="number">0</span> <small>КМ/Ч</small></div><small>НИТРО</small><div id="charge"><div id="bar"></div></div></div>
@@ -45,10 +45,59 @@ const block=W/32;for(let i=0;i<56;i++){const bx=((i*block-distance*.06)%(W+block
 rect(0,horizon,W,H-horizon,'#171626');
 const rows=[];for(let i=0;i<=130;i++){const t=i/130,z=24/(t+.04),s=distance+z*5;rows.push({x:W/2+(curve(s)-curve(distance))*W*.3*(1-t)-side*W*.28*t,y:horizon+(H-horizon)*t,w:W*(.012+.57*t),s})}
 for(let i=0;i<130;i++){const a=rows[i],b=rows[i+1],stripe=Math.floor(a.s/10)%2;polygon([[a.x-a.w*1.1,a.y],[a.x+a.w*1.1,a.y],[b.x+b.w*1.1,b.y],[b.x-b.w*1.1,b.y]],stripe?'#752f62':'#36354a');polygon([[a.x-a.w,a.y],[a.x+a.w,a.y],[b.x+b.w,b.y],[b.x-b.w,b.y]],stripe?'#292b39':'#222633');if(Math.floor(a.s/15)%2===0){for(const lane of [-.33,.33])polygon([[a.x+a.w*lane-1,a.y],[a.x+a.w*lane+1,a.y],[b.x+b.w*lane+2,b.y],[b.x+b.w*lane-2,b.y]],'#aaa7b4')}}
-for(let i=10;i<130;i+=9){const a=rows[i];if(Math.floor(a.s/28)%2)continue;for(const sideOfRoad of [-1,1]){const xx=a.x+sideOfRoad*a.w*1.2,hh=Math.max(4,a.w*.37);rect(xx,a.y-hh,Math.max(1,a.w*.012),hh,'#67627c');ctx.shadowBlur=16;ctx.shadowColor=sideOfRoad<0?'#ff3c9c':'#39dfff';rect(xx-a.w*.025,a.y-hh,Math.max(3,a.w*.06),Math.max(2,a.w*.02),ctx.shadowColor);ctx.shadowBlur=0}}
+// Lights are fixed to absolute track coordinates, so they advance smoothly.
+const firstLamp=Math.ceil((distance+5)/75);
+for(let n=firstLamp+35;n>=firstLamp;n--){
+  const world=n*75,delta=world-distance,z=delta/5;
+  const t=24/(z||.001)-.04;
+  if(t<0||t>1)continue;
+  const x=W/2+(curve(world)-curve(distance))*W*.3*(1-t)-side*W*.28*t;
+  const y=horizon+(H-horizon)*t,w=W*(.012+.57*t),hh=Math.max(3,w*.37);
+  for(const edge of [-1,1]){
+    const xx=x+edge*w*1.2;
+    ctx.fillStyle='#68677e';
+    ctx.fillRect(xx,y-hh,Math.max(1,w*.012),hh);
+    ctx.shadowBlur=Math.min(18,hh*.25+2);
+    ctx.shadowColor=edge<0?'#ff4cac':'#3bdfff';
+    ctx.fillStyle=ctx.shadowColor;
+    ctx.fillRect(xx-w*.025,y-hh,Math.max(2,w*.055),Math.max(2,w*.018));
+    ctx.shadowBlur=0;
+  }
+}
 const cw=Math.min(W*.3,H*.36,245),cx=W/2,cy=H*.8;ctx.save();ctx.translate(cx,cy);ctx.scale(cw/200,cw/200);ctx.rotate((state.right?1:0)*.035-(state.left?1:0)*.035);ctx.fillStyle='#070812';ctx.beginPath();ctx.ellipse(0,48,108,23,0,0,Math.PI*2);ctx.fill();polygon([[-95,0],[-68,-48],[-43,-63],[43,-63],[68,-48],[95,0],[98,40],[84,53],[-84,53],[-98,40]],'#687f99');polygon([[-61,-46],[-43,-58],[43,-58],[61,-46],[73,-13],[-73,-13]],'#111c2f');polygon([[-95,0],[95,0],[85,37],[-85,37]],'#283b51');rect(-89,-4,178,6,'#a4b8c8');ctx.shadowBlur=16;ctx.shadowColor='#ff3158';rect(-84,9,52,10,'#ff3158');rect(32,9,52,10,'#ff3158');ctx.shadowBlur=0;rect(-24,24,48,13,'#c0cad2');rect(-86,40,25,15,'#080b13');rect(61,40,25,15,'#080b13');if(state.nitro&&state.gas&&nitro>0){polygon([[-65,50],[-46,50],[-55,90+Math.random()*20]],'#48e9ff');polygon([[46,50],[65,50],[55,90+Math.random()*20]],'#48e9ff')}ctx.restore()}
 function formatTime(t){return String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')+'.'+Math.floor(t*10%10)}
-function frame(now){const dt=Math.min(.04,(now-(frame.prev||now))/1000);frame.prev=now;if(!done){if(state.gas)started=true;const boost=state.nitro&&state.gas&&nitro>0;const acceleration=state.gas?(boost?32:18):state.brake?-37:-8;speed=Math.max(0,Math.min(boost?96:73,speed+acceleration*dt));if(state.hand)speed=Math.max(0,speed-26*dt);const steer=(state.right?1:0)-(state.left?1:0);side+=dt*(steer*(state.hand?1.8:1.15)*speed/43-curve(distance)*speed/115);if(Math.abs(side)>1){speed*=Math.pow(.52,dt);side=Math.max(-1.4,Math.min(1.4,side))}nitro=Math.max(0,Math.min(1,nitro+dt*(boost?-.24:.035)));distance+=speed*dt;if(started)time+=dt;if(distance>=lapLength*3){done=true;speed=0}}
-render();document.querySelector('#number').textContent=Math.round(speed*3.6);document.querySelector('#lap').textContent='КРУГ '+Math.min(3,1+Math.floor(distance/lapLength))+' / 3';document.querySelector('#timer').textContent=formatTime(time);document.querySelector('#bar').style.width=(nitro*100)+'%';document.querySelector('#message').textContent=done?'ФИНИШ · '+formatTime(time)+' · R — заново':!started?'НАЖМИ W ИЛИ ГАЗ':'';requestAnimationFrame(frame)}
+function frame(now){
+  const dt=Math.min(.04,(now-(frame.prev||now))/1000);frame.prev=now;
+  if(!done&&dt>0){
+    if(state.gas)started=true;
+    const boost=state.nitro&&state.gas&&nitro>0;
+    const maxSpeed=boost?82:68;
+    let acceleration=0;
+    if(state.brake)acceleration=-18;
+    else if(state.gas)acceleration=(boost?13:8)*(1-.4*Math.min(speed/68,1));
+    else acceleration=-2.7;
+    speed=Math.max(0,Math.min(maxSpeed,speed+acceleration*dt));
+    if(state.hand)speed=Math.max(0,speed-10*dt);
+    const steer=(state.right?1:0)-(state.left?1:0);
+    const roadTurn=(curve(distance+12)-curve(distance))*speed*.005;
+    side+=dt*(steer*(state.hand?1.6:1.0)*speed/38-roadTurn);
+    if(Math.abs(side)>1){speed=Math.max(0,speed-14*dt);side=Math.max(-1.35,Math.min(1.35,side))}
+    nitro=Math.max(0,Math.min(1,nitro+dt*(boost?-.22:.025)));
+    distance+=speed*dt;
+    if(started)time+=dt;
+    if(distance>=lapLength*3){distance=lapLength*3;done=true;speed=0}
+  }
+  render();
+  document.querySelector('#number').textContent=Math.round(speed*3.6);
+  document.querySelector('#lap').textContent='КРУГ '+Math.min(3,1+Math.floor(distance/lapLength))+' / 3';
+  document.querySelector('#timer').textContent=formatTime(time);
+  const lapMeters=Math.floor(distance%lapLength);
+  const progress=done?100:Math.round(lapMeters/lapLength*100);
+  document.querySelector('#distance').textContent=Math.floor(distance).toLocaleString('ru-RU')+' м · '+progress+'% круга';
+  document.querySelector('#motion').textContent=done?'ФИНИШ':state.brake?'● ТОРМОЗ':state.gas?(state.nitro&&nitro>0?'⚡ НИТРО':'▲ РАЗГОН'):speed>0?'↓ НАКАТ':'СТОП';
+  document.querySelector('#bar').style.width=(nitro*100)+'%';
+  document.querySelector('#message').textContent=done?'ФИНИШ · '+formatTime(time)+' · R — заново':!started?'НАЖМИ W ИЛИ ГАЗ':'';
+  requestAnimationFrame(frame)
+}
 requestAnimationFrame(frame);
 </script></body></html>

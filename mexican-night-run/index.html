@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070c1a"><title>STREET RIVALS — Mexican Night Run 0.5</title>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070c1a"><title>STREET RIVALS — Mexican Night Run 0.5.1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#070c1a;color:#fff;font:600 14px system-ui,Arial,sans-serif;overflow:hidden}canvas{display:block}
 #hud{position:fixed;inset:0;pointer-events:none;padding:18px;display:flex;justify-content:space-between;align-items:flex-start;text-shadow:0 2px 12px #000}#brand{font-size:clamp(17px,3vw,26px);font-weight:900;color:#57e9ff;letter-spacing:.1em}small{font-size:11px;opacity:.75}#right{text-align:right;line-height:1.6}#speed{font-size:clamp(27px,5vw,48px);font-weight:900}#panel{position:fixed;bottom:16px;left:20px;pointer-events:none;text-shadow:0 2px 8px #000;line-height:1.7}#loading{position:fixed;inset:0;display:grid;place-items:center;background:#070c1a;color:#8ef9ff;text-align:center;padding:25px;z-index:10;font-size:16px}#controls{position:fixed;bottom:12px;right:12px;display:none;gap:8px;align-items:end}button{background:#142a48c9;border:1px solid #61c7e6;border-radius:14px;color:#fff;min-width:58px;min-height:53px;font-weight:900;touch-action:none}.active{background:#27b7cb}#buttonsleft{display:flex;gap:7px}#buttonsright{display:flex;gap:7px}#reset{position:fixed;top:84px;right:15px;background:#213654cc;border:1px solid #89c4f3;color:#fff;padding:8px 12px;border-radius:9px;pointer-events:auto;font-size:12px}
@@ -16,7 +16,7 @@
 @media(max-width:520px){#carChoices{gap:5px}.car-choice{padding:9px 5px;min-height:140px}.car-choice strong{font-size:11px}.car-choice small{font-size:10px}#garage{padding:13px}#garageOpen{top:116px}}
 </style></head><body>
 <div id="loading">Загружаем настоящий 3D-движок и физику автомобиля…<br><small id="err">Нужен интернет и браузер с WebGL</small></div>
-<div id="hud"><div><div id="brand">STREET RIVALS</div><small>MEXICAN NIGHT RUN · ALPHA 0.5</small><div id="resetHint" style="font-size:11px;margin-top:6px">WASD / стрелки · SPACE ручник · R рестарт</div></div><div id="right"><div id="speed">0 км/ч</div><div id="distance">0 м пройдено</div><div id="race" style="color:#ff6bc5">КРУГ 1/3 · 00:00.0</div><div id="best" style="font-size:11px;color:#5beaff">РЕКОРД: —</div><div id="status">СТОП</div></div></div>
+<div id="hud"><div><div id="brand">STREET RIVALS</div><small>MEXICAN NIGHT RUN · ALPHA 0.5.1</small><div id="resetHint" style="font-size:11px;margin-top:6px">WASD / стрелки · SPACE ручник · R рестарт</div></div><div id="right"><div id="speed">0 км/ч</div><div id="distance">0 м пройдено</div><div id="race" style="color:#ff6bc5">КРУГ 1/3 · 00:00.0</div><div id="best" style="font-size:11px;color:#5beaff">РЕКОРД: —</div><div id="status">СТОП</div></div></div>
 <button id="reset">↻ РЕСТАРТ</button><button id="garageOpen">🚘 ГАРАЖ</button>
 <div id="garage">
   <h2>STREET RIVALS <span style="color:#ff63bb">GARAGE</span></h2>
@@ -61,26 +61,39 @@ for(let i=0;i<=N;i++){const t=i/N*Math.PI*2;for(const d of [-trackWidth/2,trackW
 for(let i=0;i<N;i++){const k=i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2)}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();mesh(geo,roadMat);
 const roadLine=(d,color,width=0.2)=>{let arr=[];for(let i=0;i<=N;i++){const t=i/N*Math.PI*2,p=offset(t,d);arr.push(new THREE.Vector3(p.x,.06,p.z))}let m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arr),N,width,3,false),color);scene.add(m)};
-roadLine(-trackWidth/2+.65,edgeMat,.11);roadLine(trackWidth/2-.65,edgeMat,.11);const cyanRoad=new THREE.MeshBasicMaterial({color:0x28d8fa,transparent:true,opacity:.33});roadLine(-trackWidth/2+.95,cyanRoad,.23);roadLine(trackWidth/2-.95,cyanRoad,.23);
+// Warm road-edge reflectors; neon only at selected sections, not full circuit.
+const reflector=new THREE.MeshBasicMaterial({color:0xb9a58e});
+for(const side of [-1,1]){
+ for(let n=0;n<64;n++){
+  const t=(n+.5)/64*Math.PI*2,p=offset(t,side*(trackWidth/2-.72));
+  const m=mesh(new THREE.BoxGeometry(.28,.028,.055),reflector,p.x,.052,p.z);
+  m.rotation.y=-Math.atan2(tangent(t).z,tangent(t).x);
+ }
+}
+const pinkRoad=new THREE.MeshBasicMaterial({color:0xff4a9e}),blueRoad=new THREE.MeshBasicMaterial({color:0x3acfff});
+for(const [mid,side,material] of [[.05,-1,pinkRoad],[Math.PI*.65,1,blueRoad],[Math.PI*1.22,-1,pinkRoad]]){
+ const points=[];for(let j=0;j<=18;j++){const t=mid+(j/18-.5)*.22,p=offset(t,side*(trackWidth/2-.6));points.push(new THREE.Vector3(p.x,.058,p.z))}
+ scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),18,.12,5,false),material));
+}
 for(let i=0;i<100;i++){const t=i/100*Math.PI*2,p=offset(t,0),dir=tangent(t),m=mesh(new THREE.BoxGeometry(2.6,.025,.14),stripeMat,p.x,.05,p.z);m.rotation.y=-Math.atan2(dir.z,dir.x)}
 
  // Long wet asphalt glints in real world coordinates; purely visual, do not move with car.
- const puddlePink=new THREE.MeshBasicMaterial({color:0xff4baf,transparent:true,opacity:.19,depthWrite:false,side:THREE.DoubleSide});
- const puddleBlue=new THREE.MeshBasicMaterial({color:0x28bbfa,transparent:true,opacity:.15,depthWrite:false,side:THREE.DoubleSide});
+ const puddlePink=new THREE.MeshBasicMaterial({color:0xff4baf,transparent:true,opacity:.10,depthWrite:false,side:THREE.DoubleSide});
+ const puddleBlue=new THREE.MeshBasicMaterial({color:0x28bbfa,transparent:true,opacity:.085,depthWrite:false,side:THREE.DoubleSide});
  const puddleWhite=new THREE.MeshBasicMaterial({color:0xb7c8e2,transparent:true,opacity:.095,depthWrite:false,side:THREE.DoubleSide});
  for(let i=0;i<245;i++){
    const t=(i*.61803398875%1)*Math.PI*2;
    const d=Math.sin(i*12.989)*5.1;
    const p=offset(t,d);
-   const glint=mesh(new THREE.PlaneGeometry(.25+(i%8)*.15,1.7+(i%7)*.85),i%3===0?puddlePink:i%3===1?puddleBlue:puddleWhite,p.x,.038+(i%3)*.002,p.z);
+   const glint=mesh(new THREE.PlaneGeometry(.25+(i%8)*.15,1.7+(i%7)*.85),i%10===0?puddlePink:i%9===0?puddleBlue:puddleWhite,p.x,.038+(i%3)*.002,p.z);
    glint.rotation.x=-Math.PI/2;glint.rotation.z=-Math.atan2(tangent(t).z,tangent(t).x);
  }
 // Wet surface light streaks fixed to track coordinates.
-const wet=[new THREE.MeshBasicMaterial({color:0xff469c,transparent:true,opacity:.17,depthWrite:false,side:THREE.DoubleSide}),new THREE.MeshBasicMaterial({color:0x3cc6ff,transparent:true,opacity:.12,depthWrite:false,side:THREE.DoubleSide})];
+const wet=[new THREE.MeshBasicMaterial({color:0xff469c,transparent:true,opacity:.085,depthWrite:false,side:THREE.DoubleSide}),new THREE.MeshBasicMaterial({color:0x3cc6ff,transparent:true,opacity:.075,depthWrite:false,side:THREE.DoubleSide})];
 for(let i=0;i<170;i++){const t=(i*.61803398875%1)*Math.PI*2,p=offset(t,Math.sin(i*9)*5),s=mesh(new THREE.PlaneGeometry(.23+(i%6)*.1,1.6+(i%7)*.4),wet[i%2],p.x,.045,p.z);s.rotation.x=-Math.PI/2;s.rotation.z=-Math.atan2(tangent(t).z,tangent(t).x)}
 // World-space lamps: their coordinates never follow the player.
-const pink=new THREE.MeshBasicMaterial({color:0xff4ea0}),cyan=new THREE.MeshBasicMaterial({color:0x51e7ff});
-for(let i=0;i<44;i++){const t=i/44*Math.PI*2;for(const s of [-1,1]){const p=offset(t,s*11);mesh(new THREE.CylinderGeometry(.085,.11,7,6),poleMat,p.x,3.5,p.z);const bulb=mesh(new THREE.BoxGeometry(1.8,.18,.45),s<0?pink:cyan,p.x,7.1,p.z);bulb.rotation.y=-Math.atan2(tangent(t).z,tangent(t).x)}}
+const pink=new THREE.MeshBasicMaterial({color:0xff4ea0}),cyan=new THREE.MeshBasicMaterial({color:0x51e7ff}),warmLamp=new THREE.MeshBasicMaterial({color:0xffcc86});
+for(let i=0;i<44;i++){const t=i/44*Math.PI*2;for(const s of [-1,1]){const p=offset(t,s*11);mesh(new THREE.CylinderGeometry(.085,.11,7,6),poleMat,p.x,3.5,p.z);const bulb=mesh(new THREE.BoxGeometry(1.8,.18,.45),i%11===0?(s<0?pink:cyan):warmLamp,p.x,7.1,p.z);bulb.rotation.y=-Math.atan2(tangent(t).z,tangent(t).x)}}
 
 // Fully modeled low-poly Mexican pueblo scene: buildings, arches, bell tower, desert plants, mountains and street lighting.
 const stucco=['#d7a270','#c98762','#e5c29a','#8d9598','#a5727c','#e7cda8','#c39f6b'].map(s=>mat(s,.9));
